@@ -1,0 +1,10 @@
+# Pythonのキャッシュ（これらは不要）
+__pycache__/
+*.py[cod]
+
+# Mac特有の隠しファイル
+.DS_Store
+
+# テスト用の画像フォルダ（容量が大きくなるので上げないのが一般的）
+test_inputs/
+test_outputs/
