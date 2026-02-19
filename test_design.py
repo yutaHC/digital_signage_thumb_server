@@ -67,14 +67,14 @@ def process_image(file_path, output_path):
     img = Image.open(file_path).convert("RGBA")
     img_w, img_h = img.size
     
-    # フォントサイズ
-    font_size = int(min(img_w, img_h) * 0.05)
+    # フォントサイズ (幅1280pxの画面で20px程度になるよう、幅の1.5%に設定)
+    # 以前は min(w, h) * 0.03 でしたが、4K分割画面(幅1280px)で大きすぎたため調整
+    font_size = int(img_w * 0.015)
     overlay = create_overlay_box(font_size)
     over_w, over_h = overlay.size
     
-    # 【修正2】端までの余白を減らす
-    # 以前は font_size * 0.5 でした。0.2に変更してより端に寄せます。
-    margin = int(font_size * 0.2)
+    # 端までの余白 (フォントサイズの0.4倍)
+    margin = int(font_size * 0.4)
 
     # 四隅の座標
     corners = {

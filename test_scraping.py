@@ -1,7 +1,7 @@
 import asyncio
 from playwright.async_api import async_playwright
 from fastapi import FastAPI, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 import httpx
 from urllib.parse import urljoin
 import datetime
@@ -98,30 +98,30 @@ def create_overlay_box(font_size):
 
     return overlay
 
+# NEXT ON AIR フォントサイズ: 元画像の幅の何%にするか（サイネージ651px基準で調整）
+# 例: 元画像のOGPが1200px幅の場合 → 1200 * 0.015 ≈ 18px
+FONT_SIZE_RATIO = 0.03
+
 def process_image_add_text(image_bytes):
     try:
         img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
         img_w, img_h = img.size
-        
-        # --- 修正ポイント：比率を 0.05 から 0.12 (12%) にアップ ---
-        # さらに、どれだけ小さな画像でも 80px 以下にはしないなどの「最低保証」を付けると安定します
-        base_size = int(min(img_w, img_h) * 0.05) 
-        font_size = max(base_size, 80) # 4Kなら150以上でもいいかもしれません
-        
+
+        # フォントサイズを元画像幅の一定%で計算（画質を落とさず比率を固定）
+        font_size = max(8, int(img_w * FONT_SIZE_RATIO))
+        margin = max(2, int(font_size * 0.4))
+
         overlay = create_overlay_box(font_size)
         over_w, over_h = overlay.size
-        
-        # 余白もフォントサイズに合わせて自動調整されます
-        margin = int(font_size * 0.2)
 
         corners = {
-            "top_left": (margin, margin, margin + over_w, margin + over_h),
-            "top_right": (img_w - over_w - margin, margin, img_w - margin, margin + over_h),
-            "bottom_left": (margin, img_h - over_h - margin, margin + over_w, img_h - margin),
+            "top_left":     (margin, margin, margin + over_w, margin + over_h),
+            "top_right":    (img_w - over_w - margin, margin, img_w - margin, margin + over_h),
+            "bottom_left":  (margin, img_h - over_h - margin, margin + over_w, img_h - margin),
             "bottom_right": (img_w - over_w - margin, img_h - over_h - margin, img_w - margin, img_h - margin)
         }
 
-        variances = {name: calculate_corner_variance(img, (max(0, b[0]), max(0, b[1]), min(img_w, b[2]), min(img_h, b[3]))) 
+        variances = {name: calculate_corner_variance(img, (max(0, b[0]), max(0, b[1]), min(img_w, b[2]), min(img_h, b[3])))
                      for name, b in corners.items()}
 
         best_corner = min(variances, key=variances.get)
@@ -129,7 +129,7 @@ def process_image_add_text(image_bytes):
             print(f"⏩ スキップ: 全方位が閾値を超えています ({variances[best_corner]:.1f})")
             return image_bytes, "image/jpeg"
 
-        print(f"🔲 配置決定: {best_corner} (分散: {variances[best_corner]:.1f})")
+        print(f"🔲 配置決定: {best_corner} (分散: {variances[best_corner]:.1f}) font_size={font_size}px")
         pos = (corners[best_corner][0], corners[best_corner][1])
         img.alpha_composite(overlay, dest=pos)
 
@@ -145,6 +145,10 @@ def process_image_add_text(image_bytes):
 @app.on_event("startup")
 async def startup_event():
     asyncio.create_task(scrape_task())
+
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/signage")
 
 @app.get("/signage", response_class=HTMLResponse)
 async def signage_viewer():
