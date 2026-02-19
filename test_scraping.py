@@ -177,10 +177,14 @@ async def proxy_image(url: str):
         try:
             res = await client.get(url, timeout=20.0)
             if res.status_code != 200: return Response(status_code=404)
-            
-            # 画像処理を別スレッドで実行してレスポンスを返す
-            processed_data, media_type = await asyncio.to_thread(process_image_add_text, res.content)
-            return Response(content=processed_data, media_type=media_type)
+
+            # --- NEXT ON AIR 表示無効化 ---
+            media_type = res.headers.get("content-type", "image/jpeg")
+            return Response(content=res.content, media_type=media_type)
+
+            # 画像処理（NEXT ON AIR合成）を有効にする場合はこちらを使う
+            # processed_data, media_type = await asyncio.to_thread(process_image_add_text, res.content)
+            # return Response(content=processed_data, media_type=media_type)
         except Exception:
             return Response(status_code=500)
 
