@@ -30,7 +30,7 @@ async def notify_clients():
 
 async def scrape_task():
     """バックグラウンドで定期的に最新画像URLを取得する"""
-    global cached_image_url
+    global cached_image_url, show_next_on_air
     while True:
         print(f"[{datetime.datetime.now()}] スクレイピング開始...")
         async with async_playwright() as p:
@@ -52,6 +52,7 @@ async def scrape_task():
                     new_url = await page.eval_on_selector('meta[property="og:image"]', "el => el.content")
                     if cached_image_url != new_url:
                         cached_image_url = new_url
+                        show_next_on_air = True
                         print(f"🎯 最新画像URLをキャッシュしました: {cached_image_url}")
                         await notify_clients()
                 
